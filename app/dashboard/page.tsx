@@ -9,12 +9,15 @@ import {
 } from "@/lib/articles";
 import { ArticleCard, ArticleCardSkeleton } from "./article-card";
 import { buildToneMap, DEFAULT_TONE } from "./category-tone";
+import { parseSearchQuery } from "@/lib/search-rules";
 import { CategoryChips } from "./category-chips";
+import { buildDashboardHref } from "./dashboard-href";
 import { EmptyState } from "./empty-state";
 import { FetchNewsButton } from "./fetch-news-button";
 import { formatDate } from "./format";
 import { Pagination } from "./pagination";
 import { requireUserId } from "./require-user";
+import { SearchBar } from "./search-bar";
 
 export const metadata: Metadata = {
   title: "AI 뉴스 | AI 뉴스 수집기",
@@ -83,14 +86,17 @@ function DashboardSkeleton() {
   return (
     <div role="status" aria-busy="true" className="space-y-6">
       <span className="sr-only">뉴스를 불러오는 중입니다</span>
-      <div aria-hidden className="flex flex-wrap gap-2">
-        {[16, 24, 24, 24, 28, 14].map((w, i) => (
-          <div
-            key={i}
-            className="skeleton h-10 rounded-full bg-slate-200"
-            style={{ width: `${w * 4}px` }}
-          />
-        ))}
+      <div aria-hidden className="flex flex-col gap-3 lg:flex-row lg:justify-between lg:gap-4">
+        <div className="flex flex-wrap gap-2 lg:flex-1">
+          {[16, 24, 24, 24, 28, 14].map((w, i) => (
+            <div
+              key={i}
+              className="skeleton h-10 rounded-full bg-slate-200"
+              style={{ width: `${w * 4}px` }}
+            />
+          ))}
+        </div>
+        <div className="skeleton h-10 w-full rounded-lg bg-slate-200 lg:w-80 lg:shrink-0" />
       </div>
       <div aria-hidden className={gridClass}>
         {Array.from({ length: 6 }, (_, i) => (
@@ -108,7 +114,9 @@ async function DashboardContent({
 }) {
   await requireUserId();
 
-  const { category, page: pageParam } = await searchParams;
+  const { category, page: pageParam, q } = await searchParams;
+  // 주소로 들어온 검색어는 서버에서 다시 정리한다(길이·단어 수 제한, 공백 정리).
+  const { query, terms } = parseSearchQuery(q);
   const requestedId =
     typeof category === "string" && /^\d+$/.test(category) ? Number(category) : undefined;
   // 숫자가 아니거나 1 미만이면 1페이지로 본다.
@@ -120,32 +128,55 @@ async function DashboardContent({
   const selectedId = categories.some((c) => c.id === requestedId) ? requestedId : undefined;
 
   // 범위를 넘는 페이지(기사가 줄었거나 주소를 직접 고친 경우)는 마지막 페이지로 맞춘다.
-  const total = await countArticles(selectedId);
+  const filter = { categoryId: selectedId, terms };
+  const total = await countArticles(filter);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requestedPage, totalPages);
 
-  const items = await listArticles(selectedId, page);
+  const items = await listArticles(filter, page);
   const tones = buildToneMap(categories);
 
   const emptyVariant =
     categories.length === 0
       ? "no-categories"
-      : selectedId === undefined
-        ? "no-articles"
-        : "no-articles-in-category";
+      : query !== ""
+        ? "no-search-results"
+        : selectedId === undefined
+          ? "no-articles"
+          : "no-articles-in-category";
 
   return (
     // 칩을 눌러 이동하는 중(data-pending=true)에는 목록을 흐리게 해 갱신 중임을 알린다.
     <div className="group/dash space-y-6">
       {/* 카테고리가 0개여도 줄을 보여 준다. 그래야 추가 버튼으로 첫 카테고리를 만들 수 있다. */}
-      <CategoryChips categories={categories} selectedId={selectedId} />
+      {/* 칩 줄 + 키워드 검색. lg 이상에서는 검색창을 칩 줄 오른쪽 끝에 고정 너비로 두고,
+          칩이 많으면 칩만 왼쪽에서 줄바꿈한다. 그보다 좁으면 검색창을 칩 아래 전체 너비로 내린다. */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+        <div className="min-w-0 lg:flex-1">
+          <CategoryChips categories={categories} selectedId={selectedId} query={query} />
+        </div>
+        <div className="w-full lg:w-80 lg:shrink-0">
+          {/* 선택한 카테고리 안에서 찾는다. */}
+          <SearchBar query={query} categoryId={selectedId} />
+        </div>
+      </div>
 
       <div className="space-y-6 transition-opacity group-has-[[data-pending=true]]/dash:opacity-60">
         {items.length === 0 ? (
-          <EmptyState variant={emptyVariant} />
+          <EmptyState
+            variant={emptyVariant}
+            query={query}
+            clearSearchHref={buildDashboardHref({ categoryId: selectedId })}
+          />
         ) : (
           <>
-            <p className="text-sm text-slate-500">
+            {/* N은 카테고리·검색 조건에 맞는 전체 건수이며 DB에서 센 값이다. */}
+            <p role="status" className="break-keep text-sm text-slate-500">
+              {query !== "" && (
+                <>
+                  <span className="font-medium text-slate-700">‘{query}’</span> 검색 결과 ·{" "}
+                </>
+              )}
               총 {total}건 · {page}/{totalPages}페이지
             </p>
             <div className={gridClass}>
@@ -159,7 +190,7 @@ async function DashboardContent({
                 />
               ))}
             </div>
-            <Pagination page={page} totalPages={totalPages} categoryId={selectedId} />
+            <Pagination page={page} totalPages={totalPages} categoryId={selectedId} query={query} />
           </>
         )}
       </div>
