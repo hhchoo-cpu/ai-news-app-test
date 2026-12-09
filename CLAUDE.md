@@ -7,10 +7,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `PRD.md`(초안 v0.1)에 정의된 "AI 뉴스 수집·요약 앱"을 단계적으로 구현 중이다. 기능을 구현하기 전에 `PRD.md`를 먼저 읽는다. 구현 순서는 PRD 11장, 검증 기준은 12장을 따른다.
 
 - **구현됨:** Clerk 로그인, Drizzle + Neon 스키마(`db/schema.ts`), RSS 수집(`lib/rss.ts`, `lib/ingest.ts`), 대시보드 카드 목록·카테고리 필터·페이지 나누기(`app/dashboard/`), Claude 번역·요약·분류(`lib/ai/`, `app/api/news/translate/route.ts`).
+- **키워드 검색:** 칩 줄 오른쪽 끝 검색창(좁은 화면은 칩 아래)(`app/dashboard/search-bar.tsx`) → 주소 `?q=` → 서버 쿼리(`lib/articles.ts`의 `buildWhere`, ILIKE 부분 일치·대소문자 무시). 대상은 한국어 제목·한국어 요약·원문 제목(번역 전 기사는 요약 칸의 RSS 발췌). 띄어쓰기로 나눈 단어는 모두 포함(AND), 카테고리 필터와 함께 적용된다. 입력 규칙은 `lib/search-rules.ts`(100자, 10단어, LIKE 특수 문자 이스케이프)이며 서버가 다시 정리한다. 주소는 `app/dashboard/dashboard-href.ts`로만 만든다(칩·페이지 이동이 `q`를 유지).
 - **카테고리 추가:** 칩 줄 끝의 "+ 카테고리 추가" 모달(`app/dashboard/add-category-button.tsx`) → `POST /api/categories` → `lib/categories.ts`. 입력 규칙은 `lib/category-rules.ts`(이름 필수 20자, 설명 선택 200자, 한 줄로 정리, "전체" 예약, 이름 중복은 대소문자 무시)이며 서버가 다시 검증한다. 설명은 Claude 분류 프롬프트에 들어가므로 한 줄로 합친다.
 - **노션 저장:** 카드의 "뉴스 저장"(`app/dashboard/save-news-button.tsx`) → `POST /api/notion/save` → `lib/notion/save.ts`. 앱이 노션 MCP(`mcp.notion.com`)에 자기 OAuth로 붙는다(Claude Code에 등록한 Notion MCP와 별개). 연결은 `/settings/notion`(`/api/notion/connect`·`callback`·`disconnect`), 토큰은 `notion_connection`에 암호화 저장. 대상 DB는 `NOTION_DATABASE_ID`이며 연결 후 처음 한 번 속성을 검사해 data source ID를 기록한다(속성 정의: `lib/notion/mapping.ts`의 `REQUIRED_PROPERTIES`). 번역 완료(`done`) 기사만 저장한다. 중복 방지는 기사 행 잠금 + 앱 기록(`notion_page_id`) + 노션의 같은 "원문 URL" 행 조회. `.env.local`의 `Notion_API_token`은 쓰지 않는다.
 - **미구현:** 카테고리 수정·삭제 화면(`/categories`), 재분류(F6 다시 분류), PRD F8의 "상위 페이지 지정 후 DB 자동 생성"(기존 DB를 쓰기로 결정). shadcn/ui도 아직 없다. 카테고리를 추가해도 **이미 저장된 기사는 자동으로 다시 분류되지 않는다**(재분류는 비용이 들어 별도 기능으로 둔다).
-- 테스트 러너는 없다. 숫자 검증은 `npx tsx scripts/test-number-check.ts`, 카테고리 입력 규칙은 `npx tsx --conditions=react-server scripts/test-category-rules.ts`, 노션 저장 값·결과 해석은 `npx tsx --conditions=react-server scripts/test-notion-mapping.ts`로 확인한다.
+- 테스트 러너는 없다. 숫자 검증은 `npx tsx scripts/test-number-check.ts`, 카테고리 입력 규칙은 `npx tsx --conditions=react-server scripts/test-category-rules.ts`, 노션 저장 값·결과 해석은 `npx tsx --conditions=react-server scripts/test-notion-mapping.ts`, 검색 입력 규칙·대시보드 주소는 `npx tsx scripts/test-search-rules.ts`로 확인한다.
 
 ### 번역·요약·분류 흐름
 
@@ -63,3 +64,13 @@ Next.js 16.x / React 19.x / Tailwind 4.x다. 학습 데이터와 다른 API·규
 
 - 조직 지침: 답변·작업 전에 정확한 요구사항을 질문으로 확인한다. 숫자는 항상 정확해야 한다.
 - 두 RSS 주소의 유효성(200 + 유효 XML)은 구현 시작 시 확인해야 하는 항목이다(PRD 3장).
+
+## 새 기능 개발 워크플로 (`/news-workflow`)
+
+새 기능은 `/news-workflow [브랜치-이름]`으로 시작한다. 정의 파일은 `.claude/commands/news-workflow.md`다.
+
+1. 현재 브랜치가 `main`인지 확인한다. 아니면 경고하고 main으로 이동할지 묻는다.
+2. 인자로 받은 이름으로 새 브랜치를 만든다. 이름이 없으면 개발할 기능을 묻고 영어 소문자-하이픈 형식의 이름을 제안한다.
+3. "이제 개발을 시작하세요!"라고 안내하고 이 파일의 기술 스택과 컨벤션을 요약해 준다.
+4. 사용자가 `완료` 또는 `done`을 입력하면 변경 파일 목록을 보여주고 커밋 메시지를 제안한다. 사용자가 확인하면 커밋하고 `git merge --no-ff`로 main에 병합한다. 충돌이 나면 멈추고 사용자에게 묻는다.
+5. 작업 내용을 요약하고, 병합된 로컬 기능 브랜치를 삭제할지 묻는다. 원격 push는 하지 않는다.

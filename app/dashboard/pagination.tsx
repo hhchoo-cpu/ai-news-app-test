@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buildDashboardHref } from "./dashboard-href";
 import { LinkPendingHint } from "./link-pending-hint";
 
 // 터치 대상 최소 40px(min-h-10) — ui.md 6장. 카테고리 칩과 같은 pill 모양이다.
@@ -28,15 +29,6 @@ export function getPageItems(currentPage: number, totalPages: number): PageItem[
     items.push(page);
   });
   return items;
-}
-
-// 필터(?category)는 유지하고 페이지만 바꾼다. 1페이지는 ?page를 생략해 주소를 짧게 둔다.
-function buildHref(page: number, categoryId: number | undefined): string {
-  const params = new URLSearchParams();
-  if (categoryId !== undefined) params.set("category", String(categoryId));
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query ? `/dashboard?${query}` : "/dashboard";
 }
 
 // 이동할 수 없을 때(첫/마지막 페이지)는 링크 대신 비활성 표시를 그린다.
@@ -71,13 +63,18 @@ export function Pagination({
   page,
   totalPages,
   categoryId,
+  query,
 }: {
   page: number;
   totalPages: number;
   categoryId: number | undefined;
+  // 정리된 검색어. 비어 있으면 주소에 넣지 않는다.
+  query: string;
 }) {
   if (totalPages <= 1) return null;
 
+  // 필터(?category, ?q)는 유지하고 페이지만 바꾼다.
+  const href = (target: number) => buildDashboardHref({ categoryId, query, page: target });
   const isFirst = page <= 1;
   const isLast = page >= totalPages;
 
@@ -86,12 +83,12 @@ export function Pagination({
       <NavButton
         label="처음"
         ariaLabel="첫 페이지"
-        href={isFirst ? null : buildHref(1, categoryId)}
+        href={isFirst ? null : href(1)}
       />
       <NavButton
         label="이전"
         ariaLabel="이전 페이지"
-        href={isFirst ? null : buildHref(page - 1, categoryId)}
+        href={isFirst ? null : href(page - 1)}
         rel="prev"
       />
 
@@ -103,7 +100,7 @@ export function Pagination({
         ) : (
           <Link
             key={item}
-            href={buildHref(item, categoryId)}
+            href={href(item)}
             aria-current={item === page ? "page" : undefined}
             aria-label={`${item}페이지`}
             className={item === page ? current : idle}
@@ -117,13 +114,13 @@ export function Pagination({
       <NavButton
         label="다음"
         ariaLabel="다음 페이지"
-        href={isLast ? null : buildHref(page + 1, categoryId)}
+        href={isLast ? null : href(page + 1)}
         rel="next"
       />
       <NavButton
         label="끝"
         ariaLabel="마지막 페이지"
-        href={isLast ? null : buildHref(totalPages, categoryId)}
+        href={isLast ? null : href(totalPages)}
       />
     </nav>
   );
