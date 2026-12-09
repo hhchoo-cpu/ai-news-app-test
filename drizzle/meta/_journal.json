@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796632032909,
+      "tag": "0000_lush_gressill",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796718583168,
+      "tag": "0001_titleko_nullable",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796723164257,
+      "tag": "0002_translation_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796732635729,
+      "tag": "0003_notion_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796732748240,
+      "tag": "0004_notion_connection_drop_token_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796732764814,
+      "tag": "0005_notion_connection_tokens",
+      "breakpoints": true
+    }
+  ]
+}

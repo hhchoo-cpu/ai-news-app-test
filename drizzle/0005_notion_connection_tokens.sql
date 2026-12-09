@@ -1,0 +1,1 @@
+ALTER TABLE "notion_connection" ADD COLUMN "tokens_enc" text;

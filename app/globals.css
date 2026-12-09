@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* 라이트 전용 (ui.md 2장). Pretendard를 자체 호스팅하고, 뒤에 한글 시스템 글꼴을 둔다. */
+@theme inline {
+  --font-sans: var(--font-pretendard), var(--font-geist-sans), "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+/* 스켈레톤 shimmer (ui.md 5장). 요소에는 bg-slate-200과 함께 쓴다. */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+}
