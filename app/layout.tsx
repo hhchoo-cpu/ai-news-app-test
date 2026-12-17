@@ -59,6 +59,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
           </header>
           {children}
+          {/* 모든 화면 공통 푸터. 각 화면의 <main>이 flex-1이라 내용이 짧아도 맨 아래에 붙는다. */}
+          <footer className="border-t border-slate-200 bg-white">
+            <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+              <p className="break-keep text-sm text-slate-500">
+                Copyright 2026 AI 뉴스 수집기. Powered by Claude.
+              </p>
+            </div>
+          </footer>
         </ClerkProvider>
       </body>
     </html>
