@@ -1,8 +1,8 @@
 # 임시 진단용: claude-code-action을 최소 프롬프트로 실행해 오류 문구를 확인한다. 확인 후 브랜치째 삭제한다.
 name: Diag Claude Action
 on:
-  push:
-    branches: [diag-claude-action]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
   id-token: write
