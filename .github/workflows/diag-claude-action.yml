@@ -1,0 +1,22 @@
+# 임시 진단용: claude-code-action을 최소 프롬프트로 실행해 오류 문구를 확인한다. 확인 후 브랜치째 삭제한다.
+name: Diag Claude Action
+on:
+  push:
+    branches: [diag-claude-action]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          prompt: "Reply with exactly: OK"
+          show_full_output: true
+          claude_args: "--max-turns 1"
